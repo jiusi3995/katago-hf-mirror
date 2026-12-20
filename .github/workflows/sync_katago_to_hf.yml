@@ -1,0 +1,45 @@
+name: Sync KataGo Weights to HuggingFace
+
+on:
+  schedule:
+    - cron: "30 4 * * *"
+  workflow_dispatch:
+    inputs:
+      force_sync:
+        description: 'Force re-download and re-upload all assets even if unchanged'
+        required: false
+        type: boolean
+        default: false
+
+concurrency:
+  group: katago-hf-mirror-sync
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install sync dependencies
+        run: python -m pip install --upgrade pip requests huggingface_hub
+
+      - name: Run KataGo -> HuggingFace sync
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HF_REPO_ID: "jiusi3995/katago-mirror"
+          INCLUDE_HUMANSL: "true"
+          INCLUDE_BINARIES: "true"
+          FORCE_SYNC: ${{ inputs.force_sync || 'false' }}
+        run: python scripts/sync_to_hf.py
